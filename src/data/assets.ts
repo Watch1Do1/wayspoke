@@ -3,13 +3,30 @@
  * Zero external image URLs are used anywhere in the prototype.
  */
 
+import frontRangeGroup from '../assets/images/hero_frontrange_group_1797872476619.jpg';
+import santaFeCafe from '../assets/images/journal_santafe_cafe_1797872476978.jpg';
+import gravelTrail from '../assets/images/gravel_colorado_trail_1797872477498.jpg';
+import enduranceBike from '../assets/images/garage_endurance_bike_1797872477781.jpg';
+import mountainRider from '../assets/images/mountain_path_rider_1797872477792.jpg';
+import coverRoads from '../assets/images/profile_cover_roads_1797872478044.jpg';
+
 export const MEDIA_ASSETS = {
-  frontRangeGroup: '/src/assets/images/hero_frontrange_group_1797872476619.jpg',
-  santaFeCafe: '/src/assets/images/journal_santafe_cafe_1797872476978.jpg',
-  gravelTrail: '/src/assets/images/gravel_colorado_trail_1797872477498.jpg',
-  enduranceBike: '/src/assets/images/garage_endurance_bike_1797872477781.jpg',
-  mountainRider: '/src/assets/images/mountain_path_rider_1797872477792.jpg',
-  coverRoads: '/src/assets/images/profile_cover_roads_1797872478044.jpg',
+  frontRangeGroup,
+  santaFeCafe,
+  gravelTrail,
+  enduranceBike,
+  mountainRider,
+  coverRoads,
+} as const;
+
+/** Original demo filenames, including the pre-bundle `/src/assets/images/` paths. */
+export const LEGACY_DEMO_PHOTO_FILES = {
+  'hero_frontrange_group_1797872476619.jpg': MEDIA_ASSETS.frontRangeGroup,
+  'journal_santafe_cafe_1797872476978.jpg': MEDIA_ASSETS.santaFeCafe,
+  'gravel_colorado_trail_1797872477498.jpg': MEDIA_ASSETS.gravelTrail,
+  'garage_endurance_bike_1797872477781.jpg': MEDIA_ASSETS.enduranceBike,
+  'mountain_path_rider_1797872477792.jpg': MEDIA_ASSETS.mountainRider,
+  'profile_cover_roads_1797872478044.jpg': MEDIA_ASSETS.coverRoads,
 } as const;
 
 export const DEMO_PHOTO_LIBRARY = [
