@@ -7,6 +7,7 @@ import { AppProvider, useApp } from './store/AppContext';
 import { AppShell } from './components/layout/AppShell';
 import { ToastStack } from './components/ui/Primitives';
 import { HomeFeed } from './components/feed/HomeFeed';
+import { RacingSection } from './components/racing/RacingSection';
 import { RidesSection } from './components/rides/RidesSection';
 import { PeopleSection } from './components/people/PeopleSection';
 import { GroupsSection } from './components/groups/GroupsSection';
@@ -22,6 +23,7 @@ function AppRouter() {
     <>
       <AppShell>
         {nav.activeSection === 'home' && <HomeFeed />}
+        {nav.activeSection === 'racing' && <RacingSection />}
         {nav.activeSection === 'rides' && <RidesSection />}
         {nav.activeSection === 'people' && <PeopleSection />}
         {nav.activeSection === 'groups' && <GroupsSection />}

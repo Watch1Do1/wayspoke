@@ -1,13 +1,44 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ImagePlus, X } from 'lucide-react';
-import { PostCategory } from '../../types/domain';
+import { PostCategory, SocialPost } from '../../types/domain';
 import { useApp } from '../../store/AppContext';
 import { rankPostsForUser } from '../../services/personalization';
+import { fetchRacingFeed, RacingItem } from '../../services/racing';
 import { DEMO_PHOTO_LIBRARY } from '../../data/assets';
 import { BRAND_NAME, BRAND_TAGLINE } from '../../config/brand';
 import { WeatherStrip } from '../common/WeatherStrip';
+import { ProRacingFeedCard } from '../racing/ProRacingFeedCard';
+import { ProRacingTeaser } from '../racing/ProRacingTeaser';
 import { Avatar, EmptyState, SafeImage, SELECT_CLASS } from '../ui/Primitives';
 import { PostCard } from './PostCard';
+
+type FeedStreamItem =
+  | { type: 'post'; post: SocialPost; reason?: string }
+  | { type: 'racing'; item: RacingItem };
+
+function interleaveRacingStories(
+  posts: { post: SocialPost; reason?: string }[],
+  racingItems: RacingItem[],
+  every = 3,
+  maxRacing = 3
+): FeedStreamItem[] {
+  const stories = racingItems.slice(0, maxRacing);
+  const stream: FeedStreamItem[] = [];
+  let racingIndex = 0;
+
+  posts.forEach((entry, idx) => {
+    stream.push({ type: 'post', post: entry.post, reason: entry.reason });
+    const shouldInsert =
+      stories[racingIndex] &&
+      ((idx + 1) % every === 0 || (idx === posts.length - 1 && racingIndex === 0 && posts.length < every));
+    if (shouldInsert) {
+      stream.push({ type: 'racing', item: stories[racingIndex] });
+      racingIndex += 1;
+    }
+  });
+
+  return stream;
+}
 
 const COMPOSER_CATEGORIES: PostCategory[] = [
   'General',
@@ -19,7 +50,7 @@ const COMPOSER_CATEGORIES: PostCategory[] = [
 ];
 
 export function HomeFeed() {
-  const { state, currentUserProfile, createPost, navigate } = useApp();
+  const { state, currentUserProfile, createPost, navigate, nav } = useApp();
   const [tab, setTab] = useState<'for-you' | 'following'>('for-you');
   const [composerText, setComposerText] = useState('');
   const [composerCategory, setComposerCategory] = useState<PostCategory>('General');
@@ -27,10 +58,49 @@ export function HomeFeed() {
   const [selectedPhotoUrl, setSelectedPhotoUrl] = useState<string | null>(null);
   const [selectedPhotoLabel, setSelectedPhotoLabel] = useState<string>('');
   const [formError, setFormError] = useState<string | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  const [racingStories, setRacingStories] = useState<RacingItem[]>([]);
+
+  useEffect(() => {
+    if (!nav.draftPostContent) return;
+    setComposerText(nav.draftPostContent);
+    setComposerCategory('General');
+    setFormError(null);
+    window.setTimeout(() => {
+      composerRef.current?.focus();
+      composerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 50);
+  }, [nav.draftPostContent]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchRacingFeed()
+      .then((feed) => {
+        if (!cancelled) setRacingStories(feed.items.slice(0, 3));
+      })
+      .catch(() => {
+        if (!cancelled) setRacingStories([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const rankedForYou = useMemo(
     () => rankPostsForUser(state, state.socialPosts),
     [state]
+  );
+
+  const forYouStream = useMemo(
+    () =>
+      interleaveRacingStories(
+        rankedForYou.map((item, idx) => ({
+          post: item.post,
+          reason: idx < 4 ? item.reason : undefined,
+        })),
+        racingStories
+      ),
+    [rankedForYou, racingStories]
   );
 
   const followingFeed = useMemo(() => {
@@ -44,6 +114,15 @@ export function HomeFeed() {
       .filter((p) => followingIds.has(p.authorId))
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }, [state.socialPosts, state.follows, state.currentUserId]);
+
+  const followingStream = useMemo(
+    () =>
+      interleaveRacingStories(
+        followingFeed.map((post) => ({ post })),
+        racingStories
+      ),
+    [followingFeed, racingStories]
+  );
 
   const handlePublish = (e: React.FormEvent) => {
     e.preventDefault();
@@ -115,6 +194,8 @@ export function HomeFeed() {
       {/* Live Local Ride Window */}
       <WeatherStrip city={currentUserProfile.generalLocation} />
 
+      <ProRacingTeaser />
+
       {/* Post Composer */}
       <section className="bg-[#FDFBF7] border border-[#E4DDD0] rounded-2xl p-4 sm:p-5">
         <form onSubmit={handlePublish}>
@@ -122,6 +203,7 @@ export function HomeFeed() {
             <Avatar profile={currentUserProfile} size="md" className="hidden sm:flex" />
             <div className="flex-1 min-w-0">
               <textarea
+                ref={composerRef}
                 rows={3}
                 value={composerText}
                 onChange={(e) => {
@@ -242,14 +324,18 @@ export function HomeFeed() {
       {/* Feed Items */}
       {tab === 'for-you' ? (
         <div className="space-y-5">
-          {rankedForYou.map((item, idx) => (
-            <PostCard
-              key={item.post.id}
-              post={item.post}
-              // Show occasional transparent explanations so it feels helpful, never noisy
-              reason={idx < 4 ? item.reason : undefined}
-            />
-          ))}
+          {forYouStream.map((entry) =>
+            entry.type === 'racing' ? (
+              <ProRacingFeedCard key={`racing-${entry.item.id}`} item={entry.item} />
+            ) : (
+              <PostCard
+                key={entry.post.id}
+                post={entry.post}
+                // Show occasional transparent explanations so it feels helpful, never noisy
+                reason={entry.reason}
+              />
+            )
+          )}
         </div>
       ) : followingFeed.length === 0 ? (
         <EmptyState
@@ -268,9 +354,13 @@ export function HomeFeed() {
         />
       ) : (
         <div className="space-y-5">
-          {followingFeed.map((post) => (
-            <PostCard key={post.id} post={post} />
-          ))}
+          {followingStream.map((entry) =>
+            entry.type === 'racing' ? (
+              <ProRacingFeedCard key={`racing-${entry.item.id}`} item={entry.item} />
+            ) : (
+              <PostCard key={entry.post.id} post={entry.post} />
+            )
+          )}
         </div>
       )}
     </div>

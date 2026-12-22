@@ -7,6 +7,7 @@ import {
   Compass,
   Home,
   MessageSquare,
+  Trophy,
   User,
   Users,
 } from 'lucide-react';
@@ -20,6 +21,7 @@ import { formatEventDate, formatTime } from '../../utils/format';
 
 const PRIMARY_NAV: { id: AppSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'home', label: 'Home', icon: Home },
+  { id: 'racing', label: 'Racing', icon: Trophy },
   { id: 'rides', label: 'Rides', icon: Calendar },
   { id: 'people', label: 'People', icon: Users },
   { id: 'groups', label: 'Groups', icon: Compass },
@@ -29,10 +31,11 @@ const PRIMARY_NAV: { id: AppSection; label: string; icon: React.ComponentType<{ 
 
 const MOBILE_NAV: { id: AppSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'home', label: 'Home', icon: Home },
+  { id: 'racing', label: 'Racing', icon: Trophy },
   { id: 'rides', label: 'Rides', icon: Calendar },
   { id: 'people', label: 'People', icon: Users },
   { id: 'groups', label: 'Groups', icon: Compass },
-  { id: 'my-cycling', label: 'My Cycling', icon: Bike },
+  { id: 'my-cycling', label: 'Cycling', icon: Bike },
 ];
 
 function RightSidebar() {
@@ -408,7 +411,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         aria-label="Mobile navigation"
         className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FDFBF7]/95 backdrop-blur-md border-t border-[#E4DDD0] pb-safe"
       >
-        <div className="grid grid-cols-5 h-[60px] items-center">
+        <div className="grid grid-cols-6 h-[60px] items-center">
           {MOBILE_NAV.map((item) => {
             const Icon = item.icon;
             const isActive = nav.activeSection === item.id;
@@ -422,7 +425,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 }`}
               >
                 <Icon className={`w-5 h-5 ${isActive ? 'text-[#1F4E3D]' : ''}`} />
-                <span className="text-[11px] font-medium whitespace-nowrap truncate max-w-[72px]">
+                <span className="text-[10px] font-medium whitespace-nowrap truncate max-w-[58px]">
                   {item.label}
                 </span>
               </button>

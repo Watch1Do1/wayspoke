@@ -12,6 +12,7 @@
 
 export type AppSection =
   | 'home'
+  | 'racing'
   | 'rides'
   | 'people'
   | 'groups'

@@ -3,7 +3,27 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 import {defineConfig, type Plugin} from 'vite';
 
-function weatherApiDevPlugin(): Plugin {
+function apiDevPlugin(): Plugin {
+  const routes: Array<{
+    prefix: string;
+    moduleId: string;
+    missing: string;
+    failed: string;
+  }> = [
+    {
+      prefix: '/api/weather',
+      moduleId: '/api/weather.ts',
+      missing: 'Weather handler missing',
+      failed: 'Weather is unavailable right now',
+    },
+    {
+      prefix: '/api/racing',
+      moduleId: '/api/racing.ts',
+      missing: 'Racing handler missing',
+      failed: 'Racing is unavailable right now',
+    },
+  ];
+
   const attach = (server: {middlewares: {use: Function}; ssrLoadModule: (id: string) => Promise<Record<string, unknown>>}) => {
     server.middlewares.use(async (req: {url?: string; method?: string}, res: {
       statusCode: number;
@@ -11,16 +31,17 @@ function weatherApiDevPlugin(): Plugin {
       end: (body?: string | Buffer) => void;
     }, next: () => void) => {
       const rawUrl = req.url ?? '';
-      if (!rawUrl.startsWith('/api/weather')) {
+      const route = routes.find((entry) => rawUrl.startsWith(entry.prefix));
+      if (!route) {
         next();
         return;
       }
       try {
-        const mod = await server.ssrLoadModule('/api/weather.ts');
+        const mod = await server.ssrLoadModule(route.moduleId);
         const handler = mod.GET as ((request: Request) => Promise<Response>) | undefined;
         if (!handler) {
           res.statusCode = 500;
-          res.end(JSON.stringify({error: 'Weather handler missing'}));
+          res.end(JSON.stringify({error: route.missing}));
           return;
         }
         const request = new Request(new URL(rawUrl, 'http://localhost'), {
@@ -34,23 +55,23 @@ function weatherApiDevPlugin(): Plugin {
         const buf = Buffer.from(await response.arrayBuffer());
         res.end(buf);
       } catch (err) {
-        console.error('Local weather API failed', err);
+        console.error(`Local ${route.prefix} API failed`, err);
         res.statusCode = 502;
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
-        res.end(JSON.stringify({error: 'Weather is unavailable right now'}));
+        res.end(JSON.stringify({error: route.failed}));
       }
     });
   };
 
   return {
-    name: 'wayspoke-weather-api',
+    name: 'wayspoke-api',
     configureServer: attach,
   };
 }
 
 export default defineConfig(() => {
   return {
-    plugins: [react(), tailwindcss(), weatherApiDevPlugin()],
+    plugins: [react(), tailwindcss(), apiDevPlugin()],
     // Pre-bundle pre-installed React hook libraries at boot so lazy discovery
     // with HMR disabled cannot split React across mismatched .vite/deps hashes.
     optimizeDeps: {
