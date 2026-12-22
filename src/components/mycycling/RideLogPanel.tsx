@@ -28,7 +28,7 @@ import {
   VisibilityMeta,
 } from '../ui/Primitives';
 import { calcAvgSpeedMph, formatDuration, formatEventDate } from '../../utils/format';
-import { fetchCityWeather, formatRideWeatherStamp } from '../../services/weather';
+import { fetchRideDateWeather } from '../../services/weather';
 import { parseGpxFile } from '../../utils/gpx';
 import { RideDetailModal } from './RideDetailModal';
 
@@ -307,6 +307,8 @@ export function RideLogPanel() {
   const [weatherSummary, setWeatherSummary] = useState('');
   const [weatherLoading, setWeatherLoading] = useState(false);
   const [weatherNotice, setWeatherNotice] = useState<string | null>(null);
+  const [gpxWeatherLoading, setGpxWeatherLoading] = useState(false);
+  const [gpxWeatherNotice, setGpxWeatherNotice] = useState<string | null>(null);
   const [visibility, setVisibility] = useState<Visibility>('private'); // ALWAYS defaults to private
   const [hasGpsData, setHasGpsData] = useState(false);
   const [gpsPrivacy, setGpsPrivacy] = useState<GpsPrivacyMode>('keep_private');
@@ -314,17 +316,58 @@ export function RideLogPanel() {
 
   const liveAvgSpeed = calcAvgSpeedMph(Number(distanceMiles), Number(durationMinutes));
 
-  const handleStampWeather = async () => {
+  const applyRideDateWeather = async (
+    city: string,
+    rideDate: string
+  ): Promise<{ summary?: string; notice?: string }> => {
+    const data = await fetchRideDateWeather(city, rideDate);
+    if (!data) {
+      return { notice: 'Weather unavailable right now — you can type a note manually.' };
+    }
+    if (!data.available) {
+      return {
+        notice:
+          data.reason === 'NWS observations cover the last 7 days'
+            ? 'NWS observations cover the last 7 days — you can type the ride weather manually.'
+            : data.reason || 'Weather is not available for that ride date — you can type a note manually.',
+      };
+    }
+    if (data.summary) return { summary: data.summary };
+    if (typeof data.tempF === 'number' && data.weatherLabel) {
+      return {
+        summary: `${data.tempF}°F · ${data.weatherLabel} · ${data.windMph ?? 0} mph wind`,
+      };
+    }
+    return { notice: 'Weather unavailable right now — you can type a note manually.' };
+  };
+
+  const handleFetchRideDateWeather = async () => {
     const city = generalLocation.trim() || currentUserProfile.generalLocation;
-    if (!city) return;
+    if (!city || !date) return;
     setWeatherLoading(true);
     setWeatherNotice(null);
-    const data = await fetchCityWeather(city);
+    const result = await applyRideDateWeather(city, date);
     setWeatherLoading(false);
-    if (data) {
-      setWeatherSummary(formatRideWeatherStamp(data));
-    } else {
-      setWeatherNotice('Weather unavailable right now — you can type a note manually.');
+    if (result.summary) {
+      setWeatherSummary(result.summary);
+    } else if (result.notice) {
+      setWeatherNotice(result.notice);
+    }
+  };
+
+  const handleFetchGpxRideWeather = async () => {
+    if (!gpsPreviewActivity) return;
+    const city = gpsPreviewActivity.generalLocation.trim() || currentUserProfile.generalLocation;
+    if (!city) return;
+    setGpxWeatherLoading(true);
+    setGpxWeatherNotice(null);
+    const result = await applyRideDateWeather(city, gpsPreviewActivity.date);
+    setGpxWeatherLoading(false);
+    if (result.summary) {
+      updateRideActivity(gpsPreviewActivity.id, { weatherSummary: result.summary });
+      setGpsPreviewActivity({ ...gpsPreviewActivity, weatherSummary: result.summary });
+    } else if (result.notice) {
+      setGpxWeatherNotice(result.notice);
     }
   };
 
@@ -457,6 +500,7 @@ export function RideLogPanel() {
       setModalOpen(false);
       setPendingConfirmAfterGps(created);
       setGpsPreviewActivity(created);
+      setGpxWeatherNotice(null);
       showToast(`Imported ${parsed.title} (${parsed.distanceMiles.toFixed(1)} mi) privately.`);
     } catch (err) {
       setGpxError(err instanceof Error ? err.message : 'Unable to parse this .gpx file.');
@@ -675,6 +719,7 @@ export function RideLogPanel() {
                           type="button"
                           onClick={() => {
                             setPendingConfirmAfterGps(null);
+                            setGpxWeatherNotice(null);
                             setGpsPreviewActivity(act);
                           }}
                           className="min-h-[38px] px-3.5 py-1.5 rounded-lg border border-[#D4CBB9] text-xs font-medium text-[#222629] hover:bg-[#EFEAE0] inline-flex items-center gap-1.5 whitespace-nowrap"
@@ -921,12 +966,12 @@ export function RideLogPanel() {
                 </label>
                 <button
                   type="button"
-                  onClick={() => void handleStampWeather()}
+                  onClick={() => void handleFetchRideDateWeather()}
                   disabled={weatherLoading}
                   className="inline-flex items-center gap-1.5 text-xs font-medium text-[#2B5B84] hover:text-[#1F4E3D] hover:underline disabled:opacity-50"
                 >
                   <CloudSun className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  {weatherLoading ? 'Checking weather…' : 'Stamp current weather'}
+                  {weatherLoading ? 'Checking weather…' : 'Fetch weather for ride date'}
                 </button>
               </div>
               <input
@@ -1162,6 +1207,30 @@ export function RideLogPanel() {
               routePoints={gpsPreviewActivity.routePoints}
               privacyMode={gpsPreviewActivity.gpsPrivacy}
             />
+
+            <div className="rounded-xl border border-[#D4DFE8] bg-[#F2F6FA] p-3.5 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-medium text-[#222629]">Ride-date weather</p>
+                <button
+                  type="button"
+                  onClick={() => void handleFetchGpxRideWeather()}
+                  disabled={gpxWeatherLoading}
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium text-[#2B5B84] border border-[#D4E2EE] bg-white hover:bg-[#EDF3F8] disabled:opacity-50"
+                >
+                  <CloudSun className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  {gpxWeatherLoading ? 'Checking weather…' : 'Fetch weather for ride date'}
+                </button>
+              </div>
+              <p className="text-xs text-[#5C5852] leading-relaxed">
+                Uses the GPX ride date and your general city only. Route coordinates stay on this device.
+              </p>
+              {gpsPreviewActivity.weatherSummary && (
+                <p className="text-xs font-medium text-[#2B5B84]">{gpsPreviewActivity.weatherSummary}</p>
+              )}
+              {gpxWeatherNotice && (
+                <p className="text-xs text-[#6A645B]">{gpxWeatherNotice}</p>
+              )}
+            </div>
 
             <div className="space-y-2.5">
               {GPS_OPTIONS.map((opt) => {
