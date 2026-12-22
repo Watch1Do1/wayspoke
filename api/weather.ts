@@ -200,6 +200,8 @@ function jsonResponse(body: unknown, status = 200): Response {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': CACHE_CONTROL,
+      'CDN-Cache-Control': CACHE_CONTROL,
+      'Vercel-CDN-Cache-Control': CACHE_CONTROL,
     },
   });
 }
