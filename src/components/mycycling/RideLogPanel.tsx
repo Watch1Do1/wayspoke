@@ -40,6 +40,12 @@ function localTodayIso(): string {
   return `${y}-${m}-${d}`;
 }
 
+function rideTempLabel(weatherSummary?: string): string | null {
+  if (!weatherSummary) return null;
+  const match = weatherSummary.match(/(-?\d+(?:\.\d+)?)\s*°\s*F/i);
+  return match ? `${match[1]}°F` : null;
+}
+
 const DISCIPLINES: CyclingDiscipline[] = [
   'Road',
   'Gravel',
@@ -287,10 +293,6 @@ export function RideLogPanel() {
     .filter((a) => a.ownerId === state.currentUserId)
     .sort((a, b) => b.date.localeCompare(a.date));
 
-  const totalRides = myActivities.length;
-  const totalMiles = myActivities.reduce((sum, a) => sum + a.distanceMiles, 0);
-  const totalMinutes = myActivities.reduce((sum, a) => sum + a.durationMinutes, 0);
-
   // Manual form state
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(localTodayIso);
@@ -474,97 +476,22 @@ export function RideLogPanel() {
 
   return (
     <div className="space-y-6">
-      {/* Season Road Tarmac Summary Header */}
-      <section className="bg-[#222629] text-[#F6F3EC] border border-[#34393D] rounded-2xl p-5 sm:p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <p className="text-xs font-medium text-[#E09F3E] tracking-wide">Season Road</p>
-            <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#FDFBF7] mt-0.5">
-              Every mile, kept on your path
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              resetForm();
-              setEntryMode('manual');
-              setModalOpen(true);
-            }}
-            className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#E09F3E] text-[#222629] text-sm font-semibold hover:bg-[#C88A2B] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 self-start sm:self-center"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            Log a Ride
-          </button>
-        </div>
-
-        {/* Live totals along a golden horizontal road line */}
-        <div className="grid grid-cols-3 gap-4 sm:gap-8">
-          <div>
-            <p className="text-xs text-[#B9B4AA]">Total rides</p>
-            <p className="font-display text-2xl sm:text-3xl font-semibold text-[#FDFBF7] mt-0.5 tabular-nums">
-              {totalRides}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs text-[#B9B4AA]">Total distance</p>
-            <p className="font-display text-2xl sm:text-3xl font-semibold text-[#FDFBF7] mt-0.5 tabular-nums">
-              {totalMiles.toFixed(1)} <span className="text-base font-normal text-[#CFCAC0]">mi</span>
-            </p>
-          </div>
-          <div>
-            <p className="text-xs text-[#B9B4AA]">Total time</p>
-            <p className="font-display text-2xl sm:text-3xl font-semibold text-[#FDFBF7] mt-0.5 tabular-nums">
-              {formatDuration(totalMinutes)}
-            </p>
-          </div>
-        </div>
-
-        {/* Subtle golden road line with milepost pins */}
-        <div className="pt-1" aria-hidden="true">
-          <div className="relative flex items-center h-4">
-            <div className="w-full h-[3px] rounded-full bg-[#3A4045] overflow-hidden">
-              <div
-                className="h-full bg-[#E09F3E] rounded-full transition-all duration-300"
-                style={{ width: `${Math.min(100, Math.max(totalRides > 0 ? 12 : 0, (totalMiles / 250) * 100))}%` }}
-              />
-            </div>
-            <div className="absolute inset-0 flex items-center justify-between px-0.5">
-              {[0, 1, 2, 3, 4].map((pin) => {
-                const reached = totalMiles >= pin * 50 && totalRides > 0;
-                return (
-                  <span
-                    key={pin}
-                    className={`w-2.5 h-2.5 rounded-full border-2 border-[#222629] ${
-                      reached ? 'bg-[#E09F3E]' : 'bg-[#50565B]'
-                    }`}
-                  />
-                );
-              })}
-            </div>
-          </div>
-          <div className="flex items-center justify-between text-[10px] text-[#9A958B] mt-1 tabular-nums">
-            <span>Start</span>
-            <span>50 mi</span>
-            <span>100 mi</span>
-            <span>150 mi</span>
-            <span>200+ mi</span>
-          </div>
-        </div>
-      </section>
-
-      {/* Clear privacy assurance + legend */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5C5852]">
-        <p>New rides default to Private and are never automatically published to the social feed.</p>
-        <div className="flex items-center gap-3 text-[11px] text-[#6A645B]">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#E09F3E]" aria-hidden="true" />
-            Journal attached
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#1F4E3D]" aria-hidden="true" />
-            Logged ride
-          </span>
-        </div>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <p className="text-xs text-[#5C5852] leading-relaxed">
+          New rides default to Private and are never automatically published to the social feed.
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            resetForm();
+            setEntryMode('manual');
+            setModalOpen(true);
+          }}
+          className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#E09F3E] text-[#222629] text-sm font-semibold hover:bg-[#C88A2B] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 self-start sm:self-center"
+        >
+          <Plus className="w-4 h-4" aria-hidden="true" />
+          Log a Ride
+        </button>
       </div>
 
       {/* Chronological ride cards connected along a vertical dotted trail spine */}
@@ -575,32 +502,35 @@ export function RideLogPanel() {
           description="Record any ride manually—no GPS device required. Keep it private or add a story in your Ride Journal."
         />
       ) : (
-        <div className="relative pl-6 sm:pl-8 space-y-5">
+        <div className="relative pl-8 sm:pl-10 space-y-6">
           {/* Vertical dotted trail spine */}
           <div
             aria-hidden="true"
-            className="absolute left-[9px] sm:left-[11px] top-6 bottom-6 border-l-2 border-dotted border-[#C9BFA9]"
+            className="absolute left-[11px] sm:left-[13px] top-5 bottom-8 border-l-2 border-dashed border-[#C4B49A]"
           />
 
           {myActivities.map((act) => {
             const bike = state.bikes.find((b) => b.id === act.bikeId);
             const journal = state.rideJournals.find((j) => j.rideActivityId === act.id);
             const avgSpeed = calcAvgSpeedMph(act.distanceMiles, act.durationMinutes);
+            const photoUrl = journal?.photos[0]?.url;
+            const tempLabel = rideTempLabel(act.weatherSummary);
+            const metaTail = tempLabel ?? formatDuration(act.durationMinutes);
 
             return (
               <div key={act.id} className="relative">
-                {/* Circular milepost node */}
+                {/* Double-ringed milepost node */}
                 <span
                   aria-hidden="true"
                   title={journal ? 'Ride with journal' : 'Logged ride'}
-                  className={`absolute -left-6 sm:-left-8 top-6 w-5 h-5 sm:w-6 sm:h-6 rounded-full border-[3px] border-[#F6F3EC] flex items-center justify-center shadow-xs ${
-                    journal ? 'bg-[#E09F3E]' : 'bg-[#1F4E3D]'
-                  }`}
+                  className="absolute -left-8 sm:-left-10 top-5 w-[22px] h-[22px] sm:w-6 sm:h-6 rounded-full bg-[#F6F3EC] flex items-center justify-center"
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#FDFBF7]" />
+                  <span className="w-full h-full rounded-full border-[2.5px] border-[#222629] bg-[#1F4E3D] flex items-center justify-center shadow-[0_0_0_2px_#F6F3EC]">
+                    <span className="w-2 h-2 rounded-full bg-[#E09F3E]" />
+                  </span>
                 </span>
 
-                <article className="bg-[#FDFBF7] border border-[#E4DDD0] rounded-2xl p-5 flex flex-col gap-3.5 hover:border-[#D4CBB9] transition-colors">
+                <article className="bg-[#FDFBF7] border border-[#E8E0D2] rounded-[22px] overflow-hidden shadow-[0_10px_28px_rgba(34,38,41,0.08)] hover:border-[#D4CBB9] transition-colors">
                   <div
                     role="button"
                     tabIndex={0}
@@ -612,95 +542,109 @@ export function RideLogPanel() {
                       }
                     }}
                     aria-label={`View details for ${act.title}`}
-                    className="text-left space-y-3.5 cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-[#1F4E3D]"
+                    className="text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1F4E3D]"
                   >
-                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#6A645B]">
-                          <span className="tabular-nums font-medium text-[#4A4742]">
+                    {photoUrl && (
+                      <div className="relative">
+                        <SafeImage
+                          src={photoUrl}
+                          alt={journal?.photos[0]?.caption || act.title}
+                          className="w-full aspect-[16/9] sm:aspect-[2.15/1] rounded-none"
+                        />
+                        {journal && (
+                          <span
+                            className="absolute left-4 -bottom-5 w-11 h-11 rounded-full bg-[#E09F3E] text-[#FDFBF7] shadow-[0_4px_12px_rgba(34,38,41,0.18)] flex items-center justify-center"
+                            title="Ride journal attached"
+                          >
+                            <BookOpen className="w-5 h-5" aria-hidden="true" />
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    <div className={`px-5 pb-4 ${photoUrl ? 'pt-8' : 'pt-5'} space-y-2.5`}>
+                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3 className="font-display-editorial text-[1.45rem] sm:text-[1.65rem] leading-tight text-[#222629] hover:text-[#1F4E3D] transition-colors">
+                            {act.title}
+                          </h3>
+                          <p className="mt-2 text-sm text-[#3F3C38] tabular-nums">
+                            <span>{act.distanceMiles.toFixed(1)} mi</span>
+                            <span className="mx-1.5 text-[#E09F3E]" aria-hidden="true">
+                              ·
+                            </span>
+                            <span>{act.discipline}</span>
+                            <span className="mx-1.5 text-[#E09F3E]" aria-hidden="true">
+                              ·
+                            </span>
+                            <span>{metaTail}</span>
+                          </p>
+                          <p className="mt-1.5 text-xs text-[#6A645B]">
                             {formatEventDate(act.date)}
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#EFEAE0] text-[#222629] text-[11px] font-medium">
-                            {act.discipline}
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span>{act.generalLocation}</span>
-                          {act.isSample && (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span className="text-[#8A5C12]">Sample data</span>
-                            </>
+                            <span className="mx-1.5 text-[#C4B49A]" aria-hidden="true">
+                              ·
+                            </span>
+                            {act.generalLocation}
+                            {act.isSample && (
+                              <>
+                                <span className="mx-1.5 text-[#C4B49A]" aria-hidden="true">
+                                  ·
+                                </span>
+                                <span className="text-[#8A5C12]">Sample data</span>
+                              </>
+                            )}
+                          </p>
+                          {act.weatherSummary && !tempLabel && (
+                            <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-[#2B5B84] bg-[#EDF3F8] border border-[#D4DFE8] px-2.5 py-0.5 rounded-md">
+                              <CloudSun className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              <span>{act.weatherSummary}</span>
+                            </p>
                           )}
                         </div>
-                        <h3 className="font-display text-xl font-semibold text-[#222629] mt-1.5 hover:text-[#1F4E3D] transition-colors">
-                          {act.title}
-                        </h3>
-                        {act.weatherSummary && (
-                          <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-[#2B5B84] bg-[#EDF3F8] border border-[#D4DFE8] px-2.5 py-0.5 rounded-md">
-                            <CloudSun className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                            <span>{act.weatherSummary}</span>
-                          </p>
-                        )}
+
+                        <div className="flex items-center gap-3 shrink-0">
+                          {!photoUrl && journal && (
+                            <span
+                              className="w-9 h-9 rounded-full bg-[#E09F3E] text-[#FDFBF7] flex items-center justify-center"
+                              title="Ride journal attached"
+                            >
+                              <BookOpen className="w-4 h-4" aria-hidden="true" />
+                            </span>
+                          )}
+                          <VisibilityMeta visibility={act.visibility} />
+                        </div>
                       </div>
 
-                      <div className="flex items-center gap-3 shrink-0">
-                        <VisibilityMeta visibility={act.visibility} />
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-[#ECE6DA] text-sm">
+                        <div>
+                          <span className="block text-xs text-[#6A645B]">Duration</span>
+                          <span className="font-semibold text-[#222629] tabular-nums">
+                            {formatDuration(act.durationMinutes)}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="block text-xs text-[#6A645B]">Avg speed</span>
+                          <span className="font-semibold text-[#222629] tabular-nums">
+                            {avgSpeed ? `${avgSpeed} mph` : '—'}
+                          </span>
+                        </div>
+                        <div className="col-span-2">
+                          <span className="block text-xs text-[#6A645B]">Bike used</span>
+                          <span className="font-medium text-[#222629] truncate block">
+                            {bike
+                              ? `${bike.manufacturer} ${bike.model}`
+                              : act.otherBikeLabel || 'Not specified'}
+                          </span>
+                        </div>
                       </div>
+
+                      {act.notes && (
+                        <p className="text-sm text-[#4A4742] leading-relaxed">{act.notes}</p>
+                      )}
                     </div>
-
-                    {/* Unboxed stats */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-3 border-t border-[#ECE6DA] text-sm">
-                      <div>
-                        <span className="block text-xs text-[#6A645B]">Distance</span>
-                        <span className="font-semibold text-[#222629] tabular-nums">
-                          {act.distanceMiles.toFixed(1)} mi
-                        </span>
-                      </div>
-                      <div>
-                        <span className="block text-xs text-[#6A645B]">Duration</span>
-                        <span className="font-semibold text-[#222629] tabular-nums">
-                          {formatDuration(act.durationMinutes)}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="block text-xs text-[#6A645B]">Avg speed</span>
-                        <span className="font-semibold text-[#222629] tabular-nums">
-                          {avgSpeed ? `${avgSpeed} mph` : '—'}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="block text-xs text-[#6A645B]">Bike used</span>
-                        <span className="font-medium text-[#222629] truncate block">
-                          {bike
-                            ? `${bike.manufacturer} ${bike.model}`
-                            : act.otherBikeLabel || 'Not specified'}
-                        </span>
-                      </div>
-                    </div>
-
-                    {act.notes && (
-                      <p className="text-sm text-[#4A4742] leading-relaxed">{act.notes}</p>
-                    )}
-
-                    {journal && (
-                      <div className="flex items-center gap-3 pt-2.5 border-t border-[#ECE6DA]">
-                        {journal.photos[0] && (
-                          <SafeImage
-                            src={journal.photos[0].url}
-                            alt={journal.title}
-                            className="w-12 h-9 rounded-md shrink-0"
-                          />
-                        )}
-                        <p className="text-xs font-medium text-[#8A5C12] truncate flex items-center gap-1.5 min-w-0">
-                          <BookOpen className="w-3.5 h-3.5 text-[#E09F3E] shrink-0" aria-hidden="true" />
-                          <span className="truncate">Journal: {journal.title}</span>
-                        </p>
-                      </div>
-                    )}
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#ECE6DA]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-t border-[#ECE6DA]">
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
