@@ -46,7 +46,7 @@ interface RacingPayload {
 }
 
 const RESULTS_RE =
-  /\b(results?|result|stage win|wins|won|winner|victory|podium|world cup|trofee|gc\b|general classification|finish(?:es|ed)?|sprint win|takes (?:the )?(?:win|victory)|claims (?:the )?(?:win|victory)|solo win)\b/i;
+  /\b(results?|stage win|victory|podium|world cup|trofee|gc\b|general classification|finish(?:es|ed)?|sprint win|takes (?:the )?(?:win|victory)|claims (?:the )?(?:win|victory)|solo win|solo victory|wins elite|race win)\b/i;
 
 const CX_RE = /\b(cyclocross|cyclo-cross|cyclo cross|\bcx\b|trofee|superprestige|x2o)\b/i;
 const GRAVEL_RE = /\b(gravel|unbound|bwr|belgian waffle)\b/i;

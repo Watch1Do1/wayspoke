@@ -67,8 +67,12 @@ export function HomeFeed() {
     setComposerCategory('General');
     setFormError(null);
     window.setTimeout(() => {
-      composerRef.current?.focus();
-      composerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const field = composerRef.current;
+      if (!field) return;
+      field.focus();
+      field.setSelectionRange(0, 0);
+      field.scrollTop = 0;
+      field.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }, 50);
   }, [nav.draftPostContent]);
 
