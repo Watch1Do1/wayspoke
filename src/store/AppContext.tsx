@@ -44,6 +44,7 @@ interface NavigationState {
   focusedJournalId: string | null;
   journalEditorActivityId: string | null;
   draftRideFromIdea: RideIdeaDraft | null;
+  draftPostContent: string | null;
   activeMessageUserId: string | null;
 }
 
@@ -179,6 +180,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     focusedJournalId: null,
     journalEditorActivityId: null,
     draftRideFromIdea: null,
+    draftPostContent: null,
     activeMessageUserId: null,
   });
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -214,6 +216,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         journalEditorActivityId:
           opts?.journalEditorActivityId !== undefined ? opts.journalEditorActivityId : null,
         draftRideFromIdea: opts?.draftRideFromIdea !== undefined ? opts.draftRideFromIdea : null,
+        draftPostContent: opts?.draftPostContent !== undefined ? opts.draftPostContent : null,
         activeMyCyclingTab:
           opts?.activeMyCyclingTab !== undefined ? opts.activeMyCyclingTab : prev.activeMyCyclingTab,
         activeMessageUserId:
