@@ -4,6 +4,7 @@ import {
   Calendar,
   ChevronDown,
   ChevronUp,
+  AlertTriangle,
   CloudSun,
   Coffee,
   MapPin,
@@ -40,6 +41,7 @@ import {
 } from '../ui/Primitives';
 import { formatEventDate, formatRelativeTime, formatTime, uid } from '../../utils/format';
 import {
+  alertTone,
   CityWeather,
   fetchCityWeather,
   getForecastForDate,
@@ -217,9 +219,14 @@ export function RidesSection() {
   const [confirmCancelRideId, setConfirmCancelRideId] = useState<string | null>(null);
   const [loggedConfirmActivity, setLoggedConfirmActivity] = useState<RideActivity | null>(null);
   const [weatherByCity, setWeatherByCity] = useState<Record<string, CityWeather>>({});
-  const fetchedWeatherCitiesRef = useRef<Set<string>>(new Set());
+  const [weatherRetryTick, setWeatherRetryTick] = useState(0);
+  const inflightWeatherCitiesRef = useRef<Set<string>>(new Set());
+  const weatherByCityRef = useRef(weatherByCity);
+  const weatherRetryCountRef = useRef(0);
+  const weatherRetryTimerRef = useRef<number | null>(null);
+  weatherByCityRef.current = weatherByCity;
 
-  // Fetch Open-Meteo 14-day forecast for unique cities of upcoming rides within the next 14 days
+  // Fetch NWS 7-day forecast for unique cities of upcoming rides within the NWS window
   useEffect(() => {
     const citiesNeeded = Array.from(
       new Set(
@@ -227,7 +234,7 @@ export function RidesSection() {
           .filter((r) => {
             if (r.status !== 'upcoming' || !r.city.trim()) return false;
             const diff = daysDiffFromToday(r.date);
-            return diff >= 0 && diff <= 13;
+            return diff >= 0 && diff <= 6;
           })
           .map((r) => r.city.trim())
       )
@@ -236,15 +243,23 @@ export function RidesSection() {
 
     let cancelled = false;
     citiesNeeded.forEach((city) => {
-      if (fetchedWeatherCitiesRef.current.has(city)) return;
-      fetchedWeatherCitiesRef.current.add(city);
+      if (weatherByCityRef.current[city] || inflightWeatherCitiesRef.current.has(city)) return;
+      inflightWeatherCitiesRef.current.add(city);
       fetchCityWeather(city).then((wx) => {
-        if (cancelled) {
-          fetchedWeatherCitiesRef.current.delete(city);
+        inflightWeatherCitiesRef.current.delete(city);
+        if (cancelled) return;
+        if (wx) {
+          weatherRetryCountRef.current = 0;
+          setWeatherByCity((prev) => (prev[city] ? prev : { ...prev, [city]: wx }));
           return;
         }
-        if (wx) {
-          setWeatherByCity((prev) => (prev[city] ? prev : { ...prev, [city]: wx }));
+        // Transient failure: do not permanently mark the city as fetched.
+        if (weatherRetryCountRef.current < 3 && weatherRetryTimerRef.current === null) {
+          weatherRetryCountRef.current += 1;
+          weatherRetryTimerRef.current = window.setTimeout(() => {
+            weatherRetryTimerRef.current = null;
+            setWeatherRetryTick((tick) => tick + 1);
+          }, 4000);
         }
       });
     });
@@ -252,7 +267,15 @@ export function RidesSection() {
     return () => {
       cancelled = true;
     };
-  }, [state.rideEvents]);
+  }, [state.rideEvents, weatherRetryTick]);
+
+  useEffect(() => {
+    return () => {
+      if (weatherRetryTimerRef.current !== null) {
+        window.clearTimeout(weatherRetryTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (nav.focusedRideId) {
@@ -897,10 +920,16 @@ export function RidesSection() {
                   : null;
 
             const diffDays = daysDiffFromToday(ride.date);
+            const cityWeather = weatherByCity[ride.city.trim()];
             const rideForecast =
-              ride.status === 'upcoming' && diffDays >= 0 && diffDays <= 13
-                ? getForecastForDate(weatherByCity[ride.city.trim()], ride.date)
+              ride.status === 'upcoming' && diffDays >= 0 && diffDays <= 6
+                ? getForecastForDate(cityWeather, ride.date)
                 : null;
+            const rideAlert =
+              ride.status === 'upcoming' && diffDays >= 0 && diffDays <= 6
+                ? cityWeather?.alerts[0]
+                : undefined;
+            const rideAlertTone = rideAlert ? alertTone(rideAlert.severity) : null;
 
             return (
               <article
@@ -950,12 +979,30 @@ export function RidesSection() {
                     </span>
                   </p>
 
-                  {rideForecast && (
-                    <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#EDF3F8] border border-[#D4E2EE] text-[#2B5B84] text-[11px] font-medium tabular-nums">
-                      <CloudSun className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span>
-                        {rideForecast.tempMaxF}°F · {rideForecast.windMaxMph} mph · {rideForecast.precipProbPct}% rain
-                      </span>
+                  {(rideForecast || rideAlert) && (
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      {rideForecast && (
+                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#EDF3F8] border border-[#D4E2EE] text-[#2B5B84] text-[11px] font-medium tabular-nums">
+                          <CloudSun className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>
+                            {rideForecast.tempMaxF}°F · {rideForecast.windMaxMph} mph · {rideForecast.precipProbPct}% precip
+                            {rideForecast.weatherLabel ? ` · ${rideForecast.weatherLabel}` : ''}
+                          </span>
+                        </div>
+                      )}
+                      {rideAlert && rideAlertTone && (
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                            rideAlertTone === 'red'
+                              ? 'bg-[#FBECEA] text-[#9E3A2F] border border-[#E7C2BC]'
+                              : 'bg-[#FBF3E2] text-[#8A5C12] border border-[#EBDAB6]'
+                          }`}
+                          title={rideAlert.headline}
+                        >
+                          <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          {rideAlert.event}
+                        </span>
+                      )}
                     </div>
                   )}
 

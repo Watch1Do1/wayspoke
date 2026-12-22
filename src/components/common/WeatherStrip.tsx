@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { CloudSun, Sunset, Wind } from 'lucide-react';
-import { CityWeather, fetchCityWeather } from '../../services/weather';
+import { AlertTriangle, CloudSun, Sunset, Wind } from 'lucide-react';
+import { alertTone, CityWeather, fetchCityWeather } from '../../services/weather';
 
 export function WeatherStrip({ city }: { city: string }) {
   const [weather, setWeather] = useState<CityWeather | null>(null);
@@ -20,6 +20,9 @@ export function WeatherStrip({ city }: { city: string }) {
   }, [city]);
 
   if (!weather) return null;
+
+  const topAlert = weather.alerts[0];
+  const tone = topAlert ? alertTone(topAlert.severity) : null;
 
   return (
     <div
@@ -41,6 +44,19 @@ export function WeatherStrip({ city }: { city: string }) {
           <Wind className="w-3.5 h-3.5 text-[#2B5B84] shrink-0" aria-hidden="true" />
           {weather.windMph} mph {weather.windDir}
         </span>
+        {topAlert && tone && (
+          <span
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap ${
+              tone === 'red'
+                ? 'bg-[#FBECEA] text-[#9E3A2F] border border-[#E7C2BC]'
+                : 'bg-[#FBF3E2] text-[#8A5C12] border border-[#EBDAB6]'
+            }`}
+            title={topAlert.headline}
+          >
+            <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
+            {topAlert.event}
+          </span>
+        )}
       </div>
       {weather.sunsetTime && (
         <span className="inline-flex items-center gap-1 text-[#4A4742] tabular-nums whitespace-nowrap shrink-0">
